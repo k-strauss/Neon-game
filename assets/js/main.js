@@ -241,6 +241,12 @@ let bestScore = 0;
 let checkpoint = 0;
 let runStartedAt = 0;
 let runDeaths = 0;
+const ACHIEVEMENTS = [
+  { id: "first-win", icon: "✦", title: "Premier succès", description: "Termine le niveau Neon Rush." },
+  { id: "clean-run", icon: "◇", title: "Sans faute", description: "Gagne une partie sans mourir." },
+  { id: "halfway", icon: "◈", title: "À mi-chemin", description: "Atteins 50 % du niveau." },
+  { id: "century", icon: "★", title: "100 %", description: "Termine le niveau à 100 %." }
+];
 const STATS_KEY = "neonDashStatsV1";
 const defaultStats = {
   bestProgress: 0, bestNormal: 0, bestPractice: 0,
@@ -271,11 +277,43 @@ function savePlayerStats() {
     localStorage.setItem("neonDashBest", String(bestScore));
   } catch { /* Local storage may be disabled or full. */ }
 }
+function renderAchievements() {
+  const list = $("#achievement-list");
+  const progress = $("#achievement-progress");
+  if (!list) return;
+  const unlocked = new Set(playerStats.achievements);
+  list.innerHTML = ACHIEVEMENTS.map((item) => {
+    const earned = unlocked.has(item.id);
+    return `<article class="achievement-item ${earned ? "is-unlocked" : "is-locked"}">
+      <span class="achievement-icon" aria-hidden="true">${item.icon}</span>
+      <span class="achievement-copy"><strong>${item.title}</strong><small>${item.description}</small></span>
+      <span class="achievement-state">${earned ? "OBTENU" : "VERROUILLÉ"}</span>
+    </article>`;
+  }).join("");
+  if (progress) progress.textContent = unlocked.size + " / " + ACHIEVEMENTS.length;
+}
+function showAchievementToast(item) {
+  const toast = $("#achievement-toast");
+  if (!toast) return;
+  toast.textContent = "Badge débloqué : " + item.title;
+  toast.hidden = false;
+  toast.classList.remove("is-visible");
+  requestAnimationFrame(() => toast.classList.add("is-visible"));
+  clearTimeout(showAchievementToast.timer);
+  showAchievementToast.timer = setTimeout(() => {
+    toast.classList.remove("is-visible");
+    setTimeout(() => { toast.hidden = true; }, 220);
+  }, 3200);
+}
 function unlockAchievement(id) {
   if (playerStats.achievements.includes(id)) return;
+  const achievement = ACHIEVEMENTS.find((item) => item.id === id);
+  if (!achievement) return;
   playerStats.achievements.push(id);
   savePlayerStats();
+  renderAchievements();
   updateHud();
+  showAchievementToast(achievement);
 }
 loadPlayerStats();
 
@@ -308,7 +346,8 @@ function updateHud() {
   if (winsValue) winsValue.textContent = String(playerStats.completions);
   if (deathsValue) deathsValue.textContent = String(playerStats.totalDeaths);
   if (attemptsTotalValue) attemptsTotalValue.textContent = String(playerStats.totalAttempts);
-  if (achievementValue) achievementValue.textContent = playerStats.achievements.length + " / 4";
+  if (achievementValue) achievementValue.textContent = playerStats.achievements.length + " / " + ACHIEVEMENTS.length;
+  renderAchievements();
 }
 function hideOverlays() {
   ["start-overlay", "pause-overlay", "gameover-overlay", "victory-overlay"].forEach((id) => {
