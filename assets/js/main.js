@@ -384,7 +384,6 @@ function gameLoop(timestamp) {
 
   if (collision) {
     if (practiceMode) {
-      checkpoint = Math.max(checkpoint, worldPosition);
       resetRun(true);
       attempts += 1;
       updateHud();
