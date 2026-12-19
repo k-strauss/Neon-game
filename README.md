@@ -34,3 +34,8 @@ Les données de progression sont enregistrées sur l'appareil utilisé et ne son
 Le workflow de publication vérifie maintenant la syntaxe JavaScript, exécute les tests unitaires Rust, compile le moteur en WebAssembly puis prépare et publie le site sur GitHub Pages. L'activation de GitHub Pages est demandée automatiquement au workflow.
 
 Les tests du moteur couvrent le démarrage, le saut, les collisions, les checkpoints du mode pratique, la poussée du vaisseau et la fin du niveau.
+
+
+### Publication GitHub Pages
+
+Le workflow valide et prépare toujours l'artefact du site. Le déploiement automatique s'exécute dès que GitHub Pages est activé dans les paramètres du dépôt. Pour autoriser cette dernière étape, ouvrir **Settings → Pages → Build and deployment**, puis choisir **GitHub Actions** comme source. Le jeton d'automatisation actuel ne dispose pas des droits d'administration nécessaires pour créer lui-même le site Pages.
