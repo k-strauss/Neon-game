@@ -87,7 +87,56 @@ $$('.main-nav .nav-link').forEach((link) => {
 /* Small optional sound effects, generated locally with Web Audio */
 let soundEnabled = true;
 let audioContext = null;
+let musicSource = null;
+let musicGain = null;
+let musicBuffer = null;
 const soundToggle = $("#sound-toggle");
+
+function createMusicBuffer() {
+  if (!audioContext || musicBuffer) return musicBuffer;
+  const sampleRate = audioContext.sampleRate;
+  const duration = 8;
+  musicBuffer = audioContext.createBuffer(1, sampleRate * duration, sampleRate);
+  const data = musicBuffer.getChannelData(0);
+  const notes = [110, 110, 164.81, 146.83, 110, 110, 196, 164.81, 130.81, 130.81, 196, 174.61, 130.81, 146.83, 164.81, 196];
+  const beat = 0.5;
+  for (let i = 0; i < notes.length; i++) {
+    const start = Math.floor(i * beat * sampleRate);
+    const length = Math.floor(beat * sampleRate);
+    for (let n = 0; n < length && start + n < data.length; n++) {
+      const t = n / sampleRate;
+      const envelope = Math.min(1, t * 35) * Math.max(0, 1 - t / beat);
+      const fundamental = Math.sin(2 * Math.PI * notes[i] * t);
+      const overtone = Math.sin(2 * Math.PI * notes[i] * 2 * t) * 0.28;
+      data[start + n] += (fundamental + overtone) * envelope * 0.18;
+    }
+  }
+  return musicBuffer;
+}
+function startMusic() {
+  if (!soundEnabled || musicSource) return;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioContext ||= new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume();
+    const source = audioContext.createBufferSource();
+    musicGain = audioContext.createGain();
+    source.buffer = createMusicBuffer();
+    source.loop = true;
+    musicGain.gain.value = 0.22;
+    source.connect(musicGain);
+    musicGain.connect(audioContext.destination);
+    source.start();
+    musicSource = source;
+  } catch { /* Audio remains optional. */ }
+}
+function stopMusic() {
+  if (!musicSource) return;
+  try { musicSource.stop(); } catch { /* Already stopped. */ }
+  musicSource.disconnect();
+  musicSource = null;
+}
 
 function playTone(frequency = 520, duration = 0.07, type = "sine") {
   if (!soundEnabled) return;
@@ -122,7 +171,8 @@ function updateSoundButton() {
 soundToggle?.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   updateSoundButton();
-  if (soundEnabled) playTone(660, 0.09);
+  if (soundEnabled) { playTone(660, 0.09); if (state === "playing") startMusic(); }
+  else stopMusic();
 });
 updateSoundButton();
 
@@ -173,6 +223,8 @@ const orbs = [{x:1450,y:300},{x:3000,y:285},{x:4600,y:300}];
 const pads = [2200,4000,5300];
 let usedOrbs = new Set();
 let usedPads = new Set();
+let shipMode = false;
+let shipThrust = false;
 
 let state = "ready"; // ready, playing, paused, gameover, victory
 let animationFrame = 0;
@@ -248,7 +300,7 @@ async function startGame() {
   hideOverlays();
   stopGameLoop();
   animationFrame = requestAnimationFrame(gameLoop);
-  playTone(440, 0.12);
+  playTone(440, 0.12); startMusic();
 }
 function stopGameLoop() {
   if (animationFrame) cancelAnimationFrame(animationFrame);
@@ -258,6 +310,7 @@ function stopGameLoop() {
 function pauseGame() {
   if (state !== "playing") return;
   state = "paused";
+  stopMusic();
   stopGameLoop();
   showOverlay("pause-overlay");
 }
@@ -265,12 +318,14 @@ function resumeGame() {
   if (state !== "paused") return;
   state = "playing";
   hideOverlays();
+  startMusic();
   previousTime = 0;
   animationFrame = requestAnimationFrame(gameLoop);
 }
 function finishGame(won) {
   stopGameLoop();
   state = won ? "victory" : "gameover";
+  stopMusic();
   const progress = currentProgress();
   if (progress > bestScore) {
     bestScore = progress;
@@ -282,6 +337,7 @@ function finishGame(won) {
 }
 function jump() {
   if (state !== "playing") return;
+  if (wasmEngine && wasmEngine.is_ship_mode()) return;
   if (wasmEngine) {
     if (!wasmEngine.jump()) return;
     playTone(wasmEngine.last_event() === 1 ? 820 : 560, 0.08, "square");
@@ -362,6 +418,19 @@ function drawScene() {
   orbs.forEach((o,i)=>{const x=o.x-worldPosition+150;if(x < -40||x>WIDTH+40)return;ctx.save();ctx.globalAlpha=usedOrbs.has(i)?0.25:1;ctx.shadowColor="#ffe66d";ctx.shadowBlur=18;ctx.fillStyle="rgba(255,230,109,.18)";ctx.strokeStyle="#ffe66d";ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,o.y,13,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();});
   pads.forEach((p,i)=>{const x=p-worldPosition+150;if(x < -50||x>WIDTH+50)return;ctx.save();ctx.globalAlpha=usedPads.has(i)?0.3:1;ctx.shadowColor="#64f7a4";ctx.shadowBlur=16;ctx.fillStyle="#64f7a4";ctx.beginPath();ctx.moveTo(x,GROUND_Y);ctx.lineTo(x+22,GROUND_Y-15);ctx.lineTo(x+44,GROUND_Y);ctx.closePath();ctx.fill();ctx.restore();});
 
+  // Switch between the cube and the ship in flight sections.
+  if (shipMode) {
+    const sx = 150, sy = playerY + PLAYER_SIZE / 2;
+    ctx.save(); ctx.translate(sx, sy);
+    ctx.rotate(Math.max(-0.55, Math.min(0.55, playerVelocity / 900)));
+    ctx.shadowColor = "#64f7ff"; ctx.shadowBlur = 22;
+    ctx.fillStyle = "#64f7ff"; ctx.beginPath();
+    ctx.moveTo(25, 0); ctx.lineTo(-18, -15); ctx.lineTo(-10, 0); ctx.lineTo(-18, 15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#eaffff"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#ff8be0"; ctx.fillRect(-8, -5, 10, 10);
+    if (shipThrust) { ctx.fillStyle = "#ffb45c"; ctx.beginPath(); ctx.moveTo(-17,-6); ctx.lineTo(-32,0); ctx.lineTo(-17,6); ctx.fill(); }
+    ctx.restore();
+  } else {
   // Player cube.
   const px = 150;
   const py = playerY;
@@ -380,6 +449,7 @@ function drawScene() {
   ctx.fillRect(-9, -6, 5, 5);
   ctx.fillRect(5, -6, 5, 5);
   ctx.restore();
+  }
 
   if (state === "ready") {
     ctx.fillStyle = "rgba(69,243,255,.7)";
@@ -397,17 +467,27 @@ function gameLoop(timestamp) {
   elapsed += delta;
   let engineStatus = 0;
   if (wasmEngine) {
-    // Rust owns player physics, obstacle collision and level completion.
+    // Rust owns player physics, ship flight, obstacle collision and level completion.
     engineStatus = wasmEngine.update(delta);
     worldPosition = wasmEngine.world_position();
     playerY = wasmEngine.player_y();
     playerVelocity = wasmEngine.player_velocity();
     onGround = wasmEngine.on_ground();
+    shipMode = wasmEngine.is_ship_mode();
   } else {
     // Temporary fallback for previews where the Wasm artifact is not present.
     const speed = practiceMode ? PRACTICE_SPEED : NORMAL_SPEED;
     worldPosition += speed * delta;
-    if (!onGround) {
+    shipMode = (worldPosition >= 2500 && worldPosition < 3150) || (worldPosition >= 4300 && worldPosition < 4650);
+    if (shipMode) {
+      onGround = false;
+      playerVelocity += 1450 * delta;
+      if (shipThrust) playerVelocity -= 3100 * delta;
+      playerVelocity = Math.max(-620, Math.min(620, playerVelocity));
+      playerY += playerVelocity * delta;
+      if (playerY < 18) { playerY = 18; playerVelocity = 0; }
+      if (playerY > GROUND_Y - PLAYER_SIZE) { playerY = GROUND_Y - PLAYER_SIZE; playerVelocity = 0; }
+    } else if (!onGround) {
       playerVelocity += GRAVITY * delta;
       playerY += playerVelocity * delta;
       if (playerY >= GROUND_Y - PLAYER_SIZE) {
@@ -461,16 +541,27 @@ $("#play-again")?.addEventListener("click", () => { attempts += 1; resetRun(); s
 $("#practice-toggle")?.addEventListener("click", togglePractice);
 $("#mobile-jump")?.addEventListener("click", jump);
 canvas?.addEventListener("pointerdown", (event) => {
-  if (state === "playing") { event.preventDefault(); jump(); }
+  if (state !== "playing") return;
+  event.preventDefault();
+  if (shipMode) { shipThrust = true; if (wasmEngine) wasmEngine.set_ship_thrust(true); }
+  else jump();
 });
+window.addEventListener("pointerup", () => { shipThrust = false; if (wasmEngine) wasmEngine.set_ship_thrust(false); });
+window.addEventListener("pointercancel", () => { shipThrust = false; if (wasmEngine) wasmEngine.set_ship_thrust(false); });
 window.addEventListener("keydown", (event) => {
   if (!gameIsOpen) return;
   if (["Space", "ArrowUp", "KeyW"].includes(event.code)) {
-    if (state === "playing") { event.preventDefault(); jump(); }
+    if (state === "playing") { event.preventDefault(); if (shipMode) { shipThrust = true; if (wasmEngine) wasmEngine.set_ship_thrust(true); } else jump(); }
     else if (state === "ready") { event.preventDefault(); startGame(); }
   }
   if (event.code === "Escape" && state === "playing") pauseGame();
   else if (event.code === "Escape" && state === "paused") resumeGame();
+});
+window.addEventListener("keyup", (event) => {
+  if (["Space", "ArrowUp", "KeyW"].includes(event.code)) {
+    shipThrust = false;
+    if (wasmEngine) wasmEngine.set_ship_thrust(false);
+  }
 });
 $("#fullscreen-button")?.addEventListener("click", async () => {
   const stage = $("#game-stage");
