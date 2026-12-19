@@ -71,7 +71,7 @@ impl NeonEngine {
             }
         }
 
-        let player_world_x = self.world_position + 150.0;
+        let player_world_x = self.world_position;
         let player_left = player_world_x + 5.0;
         let player_right = player_world_x + PLAYER_SIZE - 5.0;
         let player_bottom = self.player_y + PLAYER_SIZE - 3.0;
