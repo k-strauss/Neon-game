@@ -379,7 +379,7 @@ function resetRun(fromCheckpoint = false) {
   updateHud();
   drawScene();
 }
-async function startGame() {
+async async function startGame() {
   if (!gameIsOpen) showGame();
   if (wasmLoadPromise) await wasmLoadPromise;
   attempts = 1;
