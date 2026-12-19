@@ -15,3 +15,15 @@ Plateforme de jeux navigateur gratuite, construite avec HTML, CSS, JavaScript et
 Le dépôt utilise un workspace Cargo à la racine. Le crate WebAssembly se trouve dans `rust/`.
 
 Le premier jeu prévu est un platformer rythmique original de style géométrique néon.
+
+
+## Fonctionnalités actuelles — Neon Dash
+
+- Jeu de plateforme rythmique avec séquences de course et de vaisseau.
+- Moteur Rust/WebAssembly avec simulation JavaScript de secours.
+- Mode pratique avec checkpoints, orbes et pads.
+- Statistiques locales : records, victoires, morts et tentatives.
+- Collection de quatre badges avec descriptions, état verrouillé/débloqué et notification lors d'un déblocage.
+- Progression conservée dans le stockage local du navigateur.
+
+Les données de progression sont enregistrées sur l'appareil utilisé et ne sont pas synchronisées entre navigateurs.
