@@ -139,6 +139,21 @@ const JUMP_FORCE = -760;
 const NORMAL_SPEED = 360;
 const PRACTICE_SPEED = 300;
 
+// Load the compiled Rust/WebAssembly engine produced by the Pages workflow.
+let wasmEngine = null;
+let wasmLoadPromise = (async () => {
+  try {
+    const wasmModule = await import("../../pkg/neon_game.js");
+    await wasmModule.default();
+    wasmEngine = new wasmModule.NeonEngine();
+    wasmEngine.set_practice_mode(practiceMode);
+    drawScene();
+  } catch (error) {
+    // Keep the JavaScript simulation available when Wasm has not been built yet.
+    console.warn("Neon Dash: moteur WebAssembly indisponible, simulation JS utilisée.", error);
+  }
+})();
+
 // Obstacles are simple placeholders for the dedicated level-design phase.
 const obstacles = [
   { x: 650, w: 42, h: 48 }, { x: 980, w: 42, h: 48 },
@@ -207,6 +222,7 @@ function showOverlay(id) {
   if (overlay) overlay.hidden = false;
 }
 function resetRun(fromCheckpoint = false) {
+  if (wasmEngine) wasmEngine.reset();
   worldPosition = fromCheckpoint && practiceMode ? checkpoint : 0;
   playerY = GROUND_Y - PLAYER_SIZE;
   playerVelocity = 0;
@@ -216,8 +232,9 @@ function resetRun(fromCheckpoint = false) {
   updateHud();
   drawScene();
 }
-function startGame() {
+async function startGame() {
   if (!gameIsOpen) showGame();
+  if (wasmLoadPromise) await wasmLoadPromise;
   attempts = 1;
   checkpoint = 0;
   resetRun();
@@ -258,9 +275,14 @@ function finishGame(won) {
   playTone(won ? 880 : 150, won ? 0.24 : 0.18, won ? "sine" : "sawtooth");
 }
 function jump() {
-  if (state !== "playing" || !onGround) return;
-  playerVelocity = JUMP_FORCE;
-  onGround = false;
+  if (state !== "playing") return;
+  if (wasmEngine) {
+    if (!wasmEngine.jump()) return;
+  } else {
+    if (!onGround) return;
+    playerVelocity = JUMP_FORCE;
+    onGround = false;
+  }
   playTone(560, 0.055, "square");
 }
 function togglePractice() {
@@ -268,6 +290,7 @@ function togglePractice() {
   const button = $("#practice-toggle");
   if (button) button.textContent = "Mode pratique : " + (practiceMode ? "activé" : "désactivé");
   updateHud();
+  if (wasmEngine) wasmEngine.set_practice_mode(practiceMode);
   if (practiceMode && state === "playing") checkpoint = Math.max(checkpoint, worldPosition);
 }
 
@@ -359,50 +382,56 @@ function gameLoop(timestamp) {
   const delta = Math.min((timestamp - previousTime) / 1000, 0.033);
   previousTime = timestamp;
   elapsed += delta;
-  const speed = practiceMode ? PRACTICE_SPEED : NORMAL_SPEED;
-  worldPosition += speed * delta;
-
-  if (!onGround) {
-    playerVelocity += GRAVITY * delta;
-    playerY += playerVelocity * delta;
-    if (playerY >= GROUND_Y - PLAYER_SIZE) {
-      playerY = GROUND_Y - PLAYER_SIZE;
-      playerVelocity = 0;
-      onGround = true;
+  let engineStatus = 0;
+  if (wasmEngine) {
+    // Rust owns player physics, obstacle collision and level completion.
+    engineStatus = wasmEngine.update(delta);
+    worldPosition = wasmEngine.world_position();
+    playerY = wasmEngine.player_y();
+    playerVelocity = wasmEngine.player_velocity();
+    onGround = wasmEngine.on_ground();
+  } else {
+    // Temporary fallback for previews where the Wasm artifact is not present.
+    const speed = practiceMode ? PRACTICE_SPEED : NORMAL_SPEED;
+    worldPosition += speed * delta;
+    if (!onGround) {
+      playerVelocity += GRAVITY * delta;
+      playerY += playerVelocity * delta;
+      if (playerY >= GROUND_Y - PLAYER_SIZE) {
+        playerY = GROUND_Y - PLAYER_SIZE;
+        playerVelocity = 0;
+        onGround = true;
+      }
+    }
+    const playerWorldX = worldPosition + 150;
+    const playerLeft = playerWorldX + 5;
+    const playerRight = playerWorldX + PLAYER_SIZE - 5;
+    const playerBottom = playerY + PLAYER_SIZE - 3;
+    const collision = obstacles.some((obstacle) => {
+      const overlapsX = playerRight > obstacle.x + 5 && playerLeft < obstacle.x + obstacle.w - 5;
+      const overlapsY = playerBottom > GROUND_Y - obstacle.h + 8;
+      return overlapsX && overlapsY;
+    });
+    if (collision) {
+      if (practiceMode) {
+        resetRun(true);
+        attempts += 1;
+        updateHud();
+      } else {
+        engineStatus = 1;
+      }
+    } else if (worldPosition >= LEVEL_LENGTH) {
+      worldPosition = LEVEL_LENGTH;
+      engineStatus = 2;
+    }
+    if (practiceMode && currentProgress() > 0 && currentProgress() % 20 === 0) {
+      checkpoint = Math.max(checkpoint, worldPosition);
     }
   }
 
-  const playerWorldX = worldPosition + 150;
-  const playerLeft = playerWorldX + 5;
-  const playerRight = playerWorldX + PLAYER_SIZE - 5;
-  const playerBottom = playerY + PLAYER_SIZE - 3;
-  const collision = obstacles.some((obstacle) => {
-    const overlapsX = playerRight > obstacle.x + 5 && playerLeft < obstacle.x + obstacle.w - 5;
-    const overlapsY = playerBottom > GROUND_Y - obstacle.h + 8;
-    return overlapsX && overlapsY;
-  });
-
-  if (collision) {
-    if (practiceMode) {
-      resetRun(true);
-      attempts += 1;
-      updateHud();
-    } else {
-      finishGame(false);
-      return;
-    }
-  } else if (worldPosition >= LEVEL_LENGTH) {
-    worldPosition = LEVEL_LENGTH;
-    updateHud();
-    drawScene();
-    finishGame(true);
-    return;
-  }
-
-  // Practice mode records a soft checkpoint at regular intervals.
-  if (practiceMode && currentProgress() > 0 && currentProgress() % 20 === 0) {
-    checkpoint = Math.max(checkpoint, worldPosition);
-  }
+  if (engineStatus === 1) { finishGame(false); return; }
+  if (engineStatus === 2) { finishGame(true); return; }
+  if (engineStatus === 3) { attempts += 1; updateHud(); }
   updateHud();
   drawScene();
   animationFrame = requestAnimationFrame(gameLoop);
