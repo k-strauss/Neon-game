@@ -1,0 +1,447 @@
+/* Neon-game — interface and Neon Dash browser prototype */
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const year = $("#current-year");
+if (year) year.textContent = String(new Date().getFullYear());
+
+/* Catalogue: live search and category filters */
+const searchInput = $("#game-search");
+const gameCards = $$(".game-card");
+const categoryButtons = $$(".category-chip");
+const emptySearch = $("#empty-search");
+let activeCategory = "all";
+
+function filterGames() {
+  const query = (searchInput?.value || "").trim().toLocaleLowerCase("fr");
+  let visible = 0;
+
+  gameCards.forEach((card) => {
+    const categoryList = (card.dataset.category || "").split(/\s+/);
+    const searchableText = card.textContent.toLocaleLowerCase("fr");
+    const matchesQuery = !query || searchableText.includes(query);
+    const matchesCategory = activeCategory === "all" || categoryList.includes(activeCategory);
+    const show = matchesQuery && matchesCategory;
+    card.hidden = !show;
+    if (show) visible += 1;
+  });
+
+  if (emptySearch) emptySearch.hidden = visible !== 0;
+}
+searchInput?.addEventListener("input", filterGames);
+categoryButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    activeCategory = button.dataset.category || "all";
+    categoryButtons.forEach((item) => {
+      const selected = item === button;
+      item.classList.toggle("is-selected", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
+    filterGames();
+  });
+});
+
+/* Main navigation and game view */
+const gameScreen = $("#geometry-screen");
+const mainContent = $("#main-content");
+const siteHeader = $(".site-header");
+const siteFooter = $(".site-footer");
+const openGameButton = $("#open-geometry-dash");
+let gameIsOpen = false;
+
+function showGame() {
+  if (!gameScreen) return;
+  gameIsOpen = true;
+  gameScreen.hidden = false;
+  if (mainContent) mainContent.hidden = true;
+  if (siteHeader) siteHeader.hidden = true;
+  if (siteFooter) siteFooter.hidden = true;
+  window.scrollTo({ top: 0, behavior: "instant" });
+  drawScene();
+  $("#start-game")?.focus({ preventScroll: true });
+}
+
+function showCatalogue() {
+  gameIsOpen = false;
+  if (gameScreen) gameScreen.hidden = true;
+  if (mainContent) mainContent.hidden = false;
+  if (siteHeader) siteHeader.hidden = false;
+  if (siteFooter) siteFooter.hidden = false;
+  stopGameLoop();
+  hideOverlays();
+  state = "ready";
+  window.location.hash = "games";
+  window.scrollTo({ top: $("#games")?.offsetTop || 0, behavior: "smooth" });
+}
+
+openGameButton?.addEventListener("click", showGame);
+$("#back-home")?.addEventListener("click", showCatalogue);
+$("#gameover-home")?.addEventListener("click", showCatalogue);
+$("#victory-home")?.addEventListener("click", showCatalogue);
+$$('.main-nav .nav-link').forEach((link) => {
+  link.addEventListener("click", () => {
+    $$('.main-nav .nav-link').forEach((item) => item.classList.toggle("is-active", item === link));
+  });
+});
+
+/* Small optional sound effects, generated locally with Web Audio */
+let soundEnabled = true;
+let audioContext = null;
+const soundToggle = $("#sound-toggle");
+
+function playTone(frequency = 520, duration = 0.07, type = "sine") {
+  if (!soundEnabled) return;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioContext ||= new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+    gain.gain.setValueAtTime(0.055, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch {
+    // Audio is optional; gameplay must remain available if it is blocked.
+  }
+}
+
+function updateSoundButton() {
+  if (!soundToggle) return;
+  soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+  soundToggle.setAttribute("aria-label", soundEnabled ? "Couper le son" : "Activer le son");
+  soundToggle.title = soundEnabled ? "Son activé" : "Son coupé";
+  const symbol = soundToggle.querySelector("span");
+  if (symbol) symbol.textContent = soundEnabled ? "♫" : "♪";
+}
+soundToggle?.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  updateSoundButton();
+  if (soundEnabled) playTone(660, 0.09);
+});
+updateSoundButton();
+
+/* Neon Dash canvas prototype */
+const canvas = $("#game-canvas");
+const ctx = canvas?.getContext("2d");
+const WIDTH = 960;
+const HEIGHT = 540;
+const GROUND_Y = 430;
+const PLAYER_SIZE = 38;
+const LEVEL_LENGTH = 6200;
+const GRAVITY = 2200;
+const JUMP_FORCE = -760;
+const NORMAL_SPEED = 360;
+const PRACTICE_SPEED = 300;
+
+// Obstacles are simple placeholders for the dedicated level-design phase.
+const obstacles = [
+  { x: 650, w: 42, h: 48 }, { x: 980, w: 42, h: 48 },
+  { x: 1190, w: 42, h: 48 }, { x: 1235, w: 42, h: 48 },
+  { x: 1580, w: 42, h: 48 }, { x: 1900, w: 42, h: 48 },
+  { x: 1945, w: 42, h: 48 }, { x: 1990, w: 42, h: 48 },
+  { x: 2380, w: 42, h: 48 }, { x: 2730, w: 42, h: 48 },
+  { x: 2775, w: 42, h: 48 }, { x: 3150, w: 42, h: 48 },
+  { x: 3510, w: 42, h: 48 }, { x: 3555, w: 42, h: 48 },
+  { x: 3900, w: 42, h: 48 }, { x: 4250, w: 42, h: 48 },
+  { x: 4295, w: 42, h: 48 }, { x: 4650, w: 42, h: 48 },
+  { x: 5010, w: 42, h: 48 }, { x: 5055, w: 42, h: 48 },
+  { x: 5440, w: 42, h: 48 }, { x: 5800, w: 42, h: 48 }
+];
+
+let state = "ready"; // ready, playing, paused, gameover, victory
+let animationFrame = 0;
+let previousTime = 0;
+let elapsed = 0;
+let worldPosition = 0;
+let playerY = GROUND_Y - PLAYER_SIZE;
+let playerVelocity = 0;
+let onGround = true;
+let attempts = 1;
+let practiceMode = false;
+let bestScore = 0;
+let checkpoint = 0;
+
+try {
+  bestScore = Number(localStorage.getItem("neonDashBest") || 0);
+  if (!Number.isFinite(bestScore)) bestScore = 0;
+} catch {
+  bestScore = 0;
+}
+
+const bestScoreLabel = $("#best-score");
+const progressValue = $("#progress-value");
+const progressFill = $("#progress-fill");
+const progressBar = $("#progress-bar");
+const attemptValue = $("#attempt-value");
+const modeLabel = $("#mode-label");
+const finalProgress = $("#final-progress");
+
+function currentProgress() {
+  return Math.min(100, Math.floor((worldPosition / LEVEL_LENGTH) * 100));
+}
+function updateHud() {
+  const progress = currentProgress();
+  if (progressValue) progressValue.textContent = progress + "%";
+  if (progressFill) progressFill.style.width = progress + "%";
+  if (progressBar) progressBar.setAttribute("aria-valuenow", String(progress));
+  if (attemptValue) attemptValue.textContent = String(attempts);
+  if (bestScoreLabel) bestScoreLabel.textContent = bestScore + "%";
+  if (modeLabel) modeLabel.textContent = practiceMode ? "Pratique" : "Normal";
+  if (finalProgress) finalProgress.textContent = progress + "%";
+}
+function hideOverlays() {
+  ["start-overlay", "pause-overlay", "gameover-overlay", "victory-overlay"].forEach((id) => {
+    const overlay = $("#" + id);
+    if (overlay) overlay.hidden = true;
+  });
+}
+function showOverlay(id) {
+  hideOverlays();
+  const overlay = $("#" + id);
+  if (overlay) overlay.hidden = false;
+}
+function resetRun(fromCheckpoint = false) {
+  worldPosition = fromCheckpoint && practiceMode ? checkpoint : 0;
+  playerY = GROUND_Y - PLAYER_SIZE;
+  playerVelocity = 0;
+  onGround = true;
+  elapsed = 0;
+  previousTime = 0;
+  updateHud();
+  drawScene();
+}
+function startGame() {
+  if (!gameIsOpen) showGame();
+  attempts = 1;
+  checkpoint = 0;
+  resetRun();
+  state = "playing";
+  hideOverlays();
+  stopGameLoop();
+  animationFrame = requestAnimationFrame(gameLoop);
+  playTone(440, 0.12);
+}
+function stopGameLoop() {
+  if (animationFrame) cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  previousTime = 0;
+}
+function pauseGame() {
+  if (state !== "playing") return;
+  state = "paused";
+  stopGameLoop();
+  showOverlay("pause-overlay");
+}
+function resumeGame() {
+  if (state !== "paused") return;
+  state = "playing";
+  hideOverlays();
+  previousTime = 0;
+  animationFrame = requestAnimationFrame(gameLoop);
+}
+function finishGame(won) {
+  stopGameLoop();
+  state = won ? "victory" : "gameover";
+  const progress = currentProgress();
+  if (progress > bestScore) {
+    bestScore = progress;
+    try { localStorage.setItem("neonDashBest", String(bestScore)); } catch { /* Storage may be disabled. */ }
+  }
+  updateHud();
+  showOverlay(won ? "victory-overlay" : "gameover-overlay");
+  playTone(won ? 880 : 150, won ? 0.24 : 0.18, won ? "sine" : "sawtooth");
+}
+function jump() {
+  if (state !== "playing" || !onGround) return;
+  playerVelocity = JUMP_FORCE;
+  onGround = false;
+  playTone(560, 0.055, "square");
+}
+function togglePractice() {
+  practiceMode = !practiceMode;
+  const button = $("#practice-toggle");
+  if (button) button.textContent = "Mode pratique : " + (practiceMode ? "activé" : "désactivé");
+  updateHud();
+  if (practiceMode && state === "playing") checkpoint = Math.max(checkpoint, worldPosition);
+}
+
+function drawScene() {
+  if (!ctx || !canvas) return;
+  const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  gradient.addColorStop(0, "#101a35");
+  gradient.addColorStop(1, "#080d1b");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // Distant neon grid and stars.
+  ctx.strokeStyle = "rgba(69,243,255,0.10)";
+  ctx.lineWidth = 1;
+  const gridOffset = (worldPosition * 0.22) % 60;
+  for (let x = -gridOffset; x < WIDTH; x += 60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND_Y); ctx.stroke();
+  }
+  for (let y = 40; y < GROUND_Y; y += 60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WIDTH, y); ctx.stroke();
+  }
+  for (let i = 0; i < 32; i++) {
+    const sx = (i * 173 - worldPosition * 0.12) % WIDTH;
+    const sy = 25 + ((i * 67) % 300);
+    ctx.fillStyle = i % 3 === 0 ? "rgba(255,85,200,.65)" : "rgba(69,243,255,.55)";
+    ctx.fillRect((sx + WIDTH) % WIDTH, sy, 2, 2);
+  }
+
+  // Floor.
+  ctx.fillStyle = "#101c32";
+  ctx.fillRect(0, GROUND_Y, WIDTH, HEIGHT - GROUND_Y);
+  ctx.strokeStyle = "#45f3ff";
+  ctx.shadowColor = "#45f3ff";
+  ctx.shadowBlur = 14;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(WIDTH, GROUND_Y); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Obstacles.
+  obstacles.forEach((obstacle) => {
+    const screenX = obstacle.x - worldPosition + 150;
+    if (screenX < -60 || screenX > WIDTH + 60) return;
+    ctx.save();
+    ctx.shadowColor = "#ff55c8";
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = "#ff55c8";
+    ctx.beginPath();
+    ctx.moveTo(screenX, GROUND_Y);
+    ctx.lineTo(screenX + obstacle.w / 2, GROUND_Y - obstacle.h);
+    ctx.lineTo(screenX + obstacle.w, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#ffd1f2";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Player cube.
+  const px = 150;
+  const py = playerY;
+  ctx.save();
+  ctx.translate(px + PLAYER_SIZE / 2, py + PLAYER_SIZE / 2);
+  if (state === "playing") ctx.rotate(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, -playerVelocity / 1500)));
+  ctx.shadowColor = "#45f3ff";
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = "#45f3ff";
+  ctx.fillRect(-PLAYER_SIZE / 2, -PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#e8ffff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-PLAYER_SIZE / 2 + 5, -PLAYER_SIZE / 2 + 5, PLAYER_SIZE - 10, PLAYER_SIZE - 10);
+  ctx.fillStyle = "#10233a";
+  ctx.fillRect(-9, -6, 5, 5);
+  ctx.fillRect(5, -6, 5, 5);
+  ctx.restore();
+
+  if (state === "ready") {
+    ctx.fillStyle = "rgba(69,243,255,.7)";
+    ctx.font = "14px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("APPUIE SUR JOUER POUR COMMENCER", WIDTH / 2, 70);
+  }
+}
+
+function gameLoop(timestamp) {
+  if (state !== "playing") return;
+  if (!previousTime) previousTime = timestamp;
+  const delta = Math.min((timestamp - previousTime) / 1000, 0.033);
+  previousTime = timestamp;
+  elapsed += delta;
+  const speed = practiceMode ? PRACTICE_SPEED : NORMAL_SPEED;
+  worldPosition += speed * delta;
+
+  if (!onGround) {
+    playerVelocity += GRAVITY * delta;
+    playerY += playerVelocity * delta;
+    if (playerY >= GROUND_Y - PLAYER_SIZE) {
+      playerY = GROUND_Y - PLAYER_SIZE;
+      playerVelocity = 0;
+      onGround = true;
+    }
+  }
+
+  const playerWorldX = worldPosition + 150;
+  const playerLeft = playerWorldX + 5;
+  const playerRight = playerWorldX + PLAYER_SIZE - 5;
+  const playerBottom = playerY + PLAYER_SIZE - 3;
+  const collision = obstacles.some((obstacle) => {
+    const overlapsX = playerRight > obstacle.x + 5 && playerLeft < obstacle.x + obstacle.w - 5;
+    const overlapsY = playerBottom > GROUND_Y - obstacle.h + 8;
+    return overlapsX && overlapsY;
+  });
+
+  if (collision) {
+    if (practiceMode) {
+      checkpoint = Math.max(checkpoint, worldPosition);
+      resetRun(true);
+      attempts += 1;
+      updateHud();
+    } else {
+      finishGame(false);
+      return;
+    }
+  } else if (worldPosition >= LEVEL_LENGTH) {
+    worldPosition = LEVEL_LENGTH;
+    updateHud();
+    drawScene();
+    finishGame(true);
+    return;
+  }
+
+  // Practice mode records a soft checkpoint at regular intervals.
+  if (practiceMode && currentProgress() > 0 && currentProgress() % 20 === 0) {
+    checkpoint = Math.max(checkpoint, worldPosition);
+  }
+  updateHud();
+  drawScene();
+  animationFrame = requestAnimationFrame(gameLoop);
+}
+
+$("#start-game")?.addEventListener("click", startGame);
+$("#retry-game")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
+$("#resume-game")?.addEventListener("click", resumeGame);
+$("#pause-button")?.addEventListener("click", pauseGame);
+$("#restart-paused")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
+$("#play-again")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
+$("#practice-toggle")?.addEventListener("click", togglePractice);
+$("#mobile-jump")?.addEventListener("click", jump);
+canvas?.addEventListener("pointerdown", (event) => {
+  if (state === "playing") { event.preventDefault(); jump(); }
+});
+window.addEventListener("keydown", (event) => {
+  if (!gameIsOpen) return;
+  if (["Space", "ArrowUp", "KeyW"].includes(event.code)) {
+    if (state === "playing") { event.preventDefault(); jump(); }
+    else if (state === "ready") { event.preventDefault(); startGame(); }
+  }
+  if (event.code === "Escape" && state === "playing") pauseGame();
+  else if (event.code === "Escape" && state === "paused") resumeGame();
+});
+$("#fullscreen-button")?.addEventListener("click", async () => {
+  const stage = $("#game-stage");
+  try {
+    if (!document.fullscreenElement) await (stage || gameScreen)?.requestFullscreen?.();
+    else await document.exitFullscreen();
+  } catch {
+    // Fullscreen is not supported in every embedded browser.
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state === "playing") pauseGame();
+});
+
+// Initialize the canvas and HUD without starting a game.
+updateHud();
+drawScene();
