@@ -184,6 +184,7 @@ const HEIGHT = 540;
 const GROUND_Y = 430;
 const PLAYER_SIZE = 38;
 const LEVEL_LENGTH = 6200;
+const CHECKPOINTS = [1400, 2400, 3600, 4800];
 const GRAVITY = 2200;
 const JUMP_FORCE = -760;
 const NORMAL_SPEED = 360;
@@ -253,6 +254,7 @@ const progressBar = $("#progress-bar");
 const attemptValue = $("#attempt-value");
 const modeLabel = $("#mode-label");
 const finalProgress = $("#final-progress");
+const checkpointValue = $("#checkpoint-value");
 
 function currentProgress() {
   return Math.min(100, Math.floor((worldPosition / LEVEL_LENGTH) * 100));
@@ -266,6 +268,7 @@ function updateHud() {
   if (bestScoreLabel) bestScoreLabel.textContent = bestScore + "%";
   if (modeLabel) modeLabel.textContent = practiceMode ? "Pratique" : "Normal";
   if (finalProgress) finalProgress.textContent = progress + "%";
+  if (checkpointValue) checkpointValue.textContent = checkpoint > 0 ? Math.round((checkpoint / LEVEL_LENGTH) * 100) + "%" : "Départ";
 }
 function hideOverlays() {
   ["start-overlay", "pause-overlay", "gameover-overlay", "victory-overlay"].forEach((id) => {
@@ -279,9 +282,16 @@ function showOverlay(id) {
   if (overlay) overlay.hidden = false;
 }
 function resetRun(fromCheckpoint = false) {
-  if (wasmEngine) wasmEngine.reset();
+  if (wasmEngine) {
+    if (fromCheckpoint && practiceMode) wasmEngine.restart_from_checkpoint();
+    else wasmEngine.reset();
+    wasmEngine.set_practice_mode(practiceMode);
+    worldPosition = wasmEngine.world_position();
+    checkpoint = wasmEngine.checkpoint_position();
+  } else {
+    worldPosition = fromCheckpoint && practiceMode ? checkpoint : 0;
+  }
   usedOrbs.clear(); usedPads.clear();
-  worldPosition = fromCheckpoint && practiceMode ? checkpoint : 0;
   playerY = GROUND_Y - PLAYER_SIZE;
   playerVelocity = 0;
   onGround = true;
@@ -353,8 +363,14 @@ function togglePractice() {
   const button = $("#practice-toggle");
   if (button) button.textContent = "Mode pratique : " + (practiceMode ? "activé" : "désactivé");
   updateHud();
-  if (wasmEngine) wasmEngine.set_practice_mode(practiceMode);
-  if (practiceMode && state === "playing") checkpoint = Math.max(checkpoint, worldPosition);
+  if (wasmEngine) {
+    wasmEngine.set_practice_mode(practiceMode);
+    checkpoint = wasmEngine.checkpoint_position();
+  } else if (practiceMode) {
+    checkpoint = Math.max(checkpoint, worldPosition);
+  } else {
+    checkpoint = 0;
+  }
 }
 
 function drawScene() {
@@ -391,6 +407,24 @@ function drawScene() {
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(WIDTH, GROUND_Y); ctx.stroke();
   ctx.shadowBlur = 0;
+
+  // Fixed checkpoint markers: dim until unlocked, bright after activation.
+  CHECKPOINTS.forEach((point, index) => {
+    const x = point - worldPosition + 150;
+    if (x < -35 || x > WIDTH + 35) return;
+    const unlocked = checkpoint >= point;
+    ctx.save();
+    ctx.globalAlpha = unlocked ? 1 : 0.48;
+    ctx.strokeStyle = unlocked ? "#64f7a4" : "#8a9ab8";
+    ctx.fillStyle = unlocked ? "#64f7a4" : "#8a9ab8";
+    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = unlocked ? 18 : 5;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x, GROUND_Y - 4); ctx.lineTo(x, GROUND_Y - 66); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, GROUND_Y - 65); ctx.lineTo(x + 24, GROUND_Y - 55); ctx.lineTo(x, GROUND_Y - 45); ctx.closePath(); ctx.fill();
+    ctx.font = "10px monospace"; ctx.textAlign = "center";
+    ctx.fillText("CP " + (index + 1), x, GROUND_Y - 76);
+    ctx.restore();
+  });
 
   // Obstacles.
   obstacles.forEach((obstacle) => {
@@ -473,6 +507,7 @@ function gameLoop(timestamp) {
     playerVelocity = wasmEngine.player_velocity();
     onGround = wasmEngine.on_ground();
     shipMode = wasmEngine.is_ship_mode();
+    checkpoint = wasmEngine.checkpoint_position();
   } else {
     // Temporary fallback for previews where the Wasm artifact is not present.
     const speed = practiceMode ? PRACTICE_SPEED : NORMAL_SPEED;
@@ -495,6 +530,9 @@ function gameLoop(timestamp) {
         onGround = true;
       }
     }
+    if (practiceMode) {
+      for (const point of CHECKPOINTS) if (worldPosition >= point && checkpoint < point) checkpoint = point;
+    }
     const playerWorldX = worldPosition;
     const playerLeft = playerWorldX + 5;
     const playerRight = playerWorldX + PLAYER_SIZE - 5;
@@ -508,7 +546,10 @@ function gameLoop(timestamp) {
     if(!blockCollision) pads.forEach((x,i)=>{if(!usedPads.has(i)&&onGround&&playerRight>x&&playerLeft<x+44){usedPads.add(i);playerVelocity=-1050;onGround=false;}});
     if (collision || blockCollision) {
       if (practiceMode) {
-        resetRun(true);
+        worldPosition = checkpoint;
+        playerY = GROUND_Y - PLAYER_SIZE; playerVelocity = 0; onGround = true;
+        usedOrbs.clear(); usedPads.clear();
+        shipThrust = false; shipMode = false;
         attempts += 1;
         updateHud();
       } else {
@@ -518,14 +559,12 @@ function gameLoop(timestamp) {
       worldPosition = LEVEL_LENGTH;
       engineStatus = 2;
     }
-    if (practiceMode && currentProgress() > 0 && currentProgress() % 20 === 0) {
-      checkpoint = Math.max(checkpoint, worldPosition);
-    }
+
   }
 
   if (engineStatus === 1) { finishGame(false); return; }
   if (engineStatus === 2) { finishGame(true); return; }
-  if (engineStatus === 3) { attempts += 1; updateHud(); }
+  if (engineStatus === 3) { attempts += 1; checkpoint = wasmEngine.checkpoint_position(); updateHud(); }
   updateHud();
   drawScene();
   animationFrame = requestAnimationFrame(gameLoop);
