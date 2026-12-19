@@ -17,7 +17,7 @@ for(i,x)in PADS.iter().enumerate(){if !self.pad_used[i]&&self.on_ground&&r>*x&&l
 if self.practice_mode{let p=self.progress();if p>0&&p%20==0{self.checkpoint=self.checkpoint.max(self.world_position)}}
 if self.world_position>=LEVEL_LENGTH{self.world_position=LEVEL_LENGTH;self.status=2}self.status}
 pub fn jump(&mut self)->bool{if self.status!=0{return false}let cx=self.world_position+PLAYER_SIZE/2.0;let cy=self.player_y+PLAYER_SIZE/2.0;for(i,(x,y))in ORBS.iter().enumerate(){let dx=cx-*x;let dy=cy-*y;if !self.orb_used[i]&&dx*dx+dy*dy<=72.0*72.0{self.player_velocity=-900.0;self.on_ground=false;self.orb_used[i]=true;self.last_event=1;return true}}if !self.on_ground{return false}self.player_velocity=JUMP_FORCE;self.on_ground=false;true}
-fn respawn(&mut self){self.world_position=self.checkpoint;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.orb_used=[false;3];self.pad_used=[false;3]}
+pub fn respawn(&mut self){self.world_position=self.checkpoint;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.orb_used=[false;3];self.pad_used=[false;3]}
 pub fn reset(&mut self){self.world_position=0.0;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.checkpoint=0.0;self.status=0;self.last_event=0;self.orb_used=[false;3];self.pad_used=[false;3]}
 pub fn set_practice_mode(&mut self,v:bool){self.practice_mode=v;self.checkpoint=if v{self.world_position}else{0.0}}
 pub fn progress(&self)->u32{((self.world_position/LEVEL_LENGTH)*100.0).floor().clamp(0.0,100.0)as u32}
