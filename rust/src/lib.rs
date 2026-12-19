@@ -161,3 +161,66 @@ impl Default for NeonEngine { fn default() -> Self { Self::new() } }
 
 #[wasm_bindgen]
 pub fn engine_version() -> String { "Neon-game engine 0.5.0".to_string() }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engine_starts_at_level_start() {
+        let engine = NeonEngine::new();
+        assert_eq!(engine.progress(), 0);
+        assert_eq!(engine.status(), 0);
+        assert!(engine.on_ground());
+    }
+
+    #[test]
+    fn jump_requires_ground_contact() {
+        let mut engine = NeonEngine::new();
+        assert!(engine.jump());
+        assert!(!engine.jump());
+        engine.update(0.016);
+        assert!(engine.player_y() < GROUND_Y - PLAYER_SIZE);
+    }
+
+    #[test]
+    fn normal_collision_ends_the_run() {
+        let mut engine = NeonEngine::new();
+        engine.world_position = 650.0;
+        assert_eq!(engine.update(0.0), 1);
+        assert_eq!(engine.status(), 1);
+    }
+
+    #[test]
+    fn practice_collision_respawns_at_checkpoint() {
+        let mut engine = NeonEngine::new();
+        engine.set_practice_mode(true);
+        engine.world_position = 1400.0;
+        engine.update(0.0);
+        assert_eq!(engine.checkpoint_position(), 1400.0);
+
+        engine.world_position = 650.0;
+        assert_eq!(engine.update(0.0), 3);
+        assert_eq!(engine.status(), 0);
+        assert_eq!(engine.world_position(), 1400.0);
+    }
+
+    #[test]
+    fn ship_thrust_moves_the_player_upward() {
+        let mut engine = NeonEngine::new();
+        engine.world_position = 2500.0;
+        engine.update(0.0);
+        assert!(engine.is_ship_mode());
+        engine.set_ship_thrust(true);
+        engine.update(0.033);
+        assert!(engine.player_velocity() < 0.0);
+    }
+
+    #[test]
+    fn reaching_level_end_completes_the_run() {
+        let mut engine = NeonEngine::new();
+        engine.world_position = LEVEL_LENGTH;
+        assert_eq!(engine.update(0.0), 2);
+        assert_eq!(engine.progress(), 100);
+    }
+}
