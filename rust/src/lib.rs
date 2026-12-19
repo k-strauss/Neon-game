@@ -1,27 +1,29 @@
 use wasm_bindgen::prelude::*;
 const GROUND_Y:f64=430.0; const PLAYER_SIZE:f64=38.0; const LEVEL_LENGTH:f64=6200.0;
-const GRAVITY:f64=2200.0; const JUMP_FORCE:f64=-760.0; const NORMAL_SPEED:f64=360.0; const PRACTICE_SPEED:f64=300.0;
+const GRAVITY:f64=2200.0; const JUMP_FORCE:f64=-760.0; const NORMAL_SPEED:f64=360.0; const PRACTICE_SPEED:f64=300.0; const SHIP_GRAVITY:f64=1450.0; const SHIP_THRUST:f64=3100.0; const SHIP_MAX_SPEED:f64=620.0;
 const SPIKES:&[(f64,f64,f64)]=&[(650.0,42.0,48.0),(980.0,42.0,48.0),(1190.0,42.0,48.0),(1235.0,42.0,48.0),(1580.0,42.0,48.0),(1900.0,42.0,48.0),(1945.0,42.0,48.0),(1990.0,42.0,48.0),(2380.0,42.0,48.0),(2730.0,42.0,48.0),(2775.0,42.0,48.0),(3150.0,42.0,48.0),(3510.0,42.0,48.0),(3555.0,42.0,48.0),(3900.0,42.0,48.0),(4250.0,42.0,48.0),(4295.0,42.0,48.0),(4650.0,42.0,48.0),(5010.0,42.0,48.0),(5055.0,42.0,48.0),(5440.0,42.0,48.0),(5800.0,42.0,48.0)];
 const BLOCKS:&[(f64,f64,f64)]=&[(850.0,44.0,58.0),(3300.0,48.0,66.0),(4880.0,48.0,58.0)];
 const ORBS:&[(f64,f64)]=&[(1450.0,300.0),(3000.0,285.0),(4600.0,300.0)];
 const PADS:&[f64]=&[2200.0,4000.0,5300.0];
-#[wasm_bindgen] pub struct NeonEngine{world_position:f64,player_y:f64,player_velocity:f64,on_ground:bool,practice_mode:bool,checkpoint:f64,status:u8,last_event:u8,orb_used:[bool;3],pad_used:[bool;3]}
+#[wasm_bindgen] pub struct NeonEngine{world_position:f64,player_y:f64,player_velocity:f64,on_ground:bool,practice_mode:bool,checkpoint:f64,status:u8,last_event:u8,orb_used:[bool;3],pad_used:[bool;3],ship_thrust:bool,ship_mode:bool}
 #[wasm_bindgen] impl NeonEngine{
-#[wasm_bindgen(constructor)] pub fn new()->NeonEngine{NeonEngine{world_position:0.0,player_y:GROUND_Y-PLAYER_SIZE,player_velocity:0.0,on_ground:true,practice_mode:false,checkpoint:0.0,status:0,last_event:0,orb_used:[false;3],pad_used:[false;3]}}
+#[wasm_bindgen(constructor)] pub fn new()->NeonEngine{NeonEngine{world_position:0.0,player_y:GROUND_Y-PLAYER_SIZE,player_velocity:0.0,on_ground:true,practice_mode:false,checkpoint:0.0,status:0,last_event:0,orb_used:[false;3],pad_used:[false;3],ship_thrust:false,ship_mode:false}}
 pub fn update(&mut self,delta:f64)->u8{self.last_event=0;if self.status!=0{return self.status}let dt=delta.clamp(0.0,0.033);self.world_position+=(if self.practice_mode{PRACTICE_SPEED}else{NORMAL_SPEED})*dt;
-if !self.on_ground{self.player_velocity+=GRAVITY*dt;self.player_y+=self.player_velocity*dt;if self.player_y>=GROUND_Y-PLAYER_SIZE{self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true}}
+self.ship_mode=(2500.0..3150.0).contains(&self.world_position)||(4300.0..4650.0).contains(&self.world_position);
+if self.ship_mode { self.on_ground=false; self.player_velocity+=SHIP_GRAVITY*dt; if self.ship_thrust {self.player_velocity-=SHIP_THRUST*dt;} self.player_velocity=self.player_velocity.clamp(-SHIP_MAX_SPEED,SHIP_MAX_SPEED); self.player_y+=self.player_velocity*dt; if self.player_y<18.0 {self.player_y=18.0;self.player_velocity=0.0;} if self.player_y>GROUND_Y-PLAYER_SIZE {self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;} }
+else if !self.on_ground{self.player_velocity+=GRAVITY*dt;self.player_y+=self.player_velocity*dt;if self.player_y>=GROUND_Y-PLAYER_SIZE{self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true}}
 let l=self.world_position+5.0;let r=self.world_position+PLAYER_SIZE-5.0;let b=self.player_y+PLAYER_SIZE-3.0;
 let hit=SPIKES.iter().any(|(x,w,h)|r>*x+5.0&&l<*x+*w-5.0&&b>GROUND_Y-*h+8.0)||BLOCKS.iter().any(|(x,w,h)|r>*x&&l<*x+*w&&b>GROUND_Y-*h+4.0);
 if hit{if self.practice_mode{self.respawn();return 3}self.status=1;return 1}
 for(i,x)in PADS.iter().enumerate(){if !self.pad_used[i]&&self.on_ground&&r>*x&&l<*x+44.0{self.player_velocity=-1050.0;self.on_ground=false;self.pad_used[i]=true;self.last_event=2}}
 if self.practice_mode{let p=self.progress();if p>0&&p%20==0{self.checkpoint=self.checkpoint.max(self.world_position)}}
 if self.world_position>=LEVEL_LENGTH{self.world_position=LEVEL_LENGTH;self.status=2}self.status}
-pub fn jump(&mut self)->bool{if self.status!=0{return false}let cx=self.world_position+PLAYER_SIZE/2.0;let cy=self.player_y+PLAYER_SIZE/2.0;for(i,(x,y))in ORBS.iter().enumerate(){let dx=cx-*x;let dy=cy-*y;if !self.orb_used[i]&&dx*dx+dy*dy<=72.0*72.0{self.player_velocity=-900.0;self.on_ground=false;self.orb_used[i]=true;self.last_event=1;return true}}if !self.on_ground{return false}self.player_velocity=JUMP_FORCE;self.on_ground=false;true}
-pub fn respawn(&mut self){self.world_position=self.checkpoint;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.orb_used=[false;3];self.pad_used=[false;3]}
+pub fn jump(&mut self)->bool{if self.status!=0||self.ship_mode{return false}let cx=self.world_position+PLAYER_SIZE/2.0;let cy=self.player_y+PLAYER_SIZE/2.0;for(i,(x,y))in ORBS.iter().enumerate(){let dx=cx-*x;let dy=cy-*y;if !self.orb_used[i]&&dx*dx+dy*dy<=72.0*72.0{self.player_velocity=-900.0;self.on_ground=false;self.orb_used[i]=true;self.last_event=1;return true}}if !self.on_ground{return false}self.player_velocity=JUMP_FORCE;self.on_ground=false;true}
+pub fn set_ship_thrust(&mut self,v:bool){self.ship_thrust=v;} pub fn is_ship_mode(&self)->bool{self.ship_mode}\npub fn respawn(&mut self){self.world_position=self.checkpoint;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.orb_used=[false;3];self.pad_used=[false;3]}
 pub fn reset(&mut self){self.world_position=0.0;self.player_y=GROUND_Y-PLAYER_SIZE;self.player_velocity=0.0;self.on_ground=true;self.checkpoint=0.0;self.status=0;self.last_event=0;self.orb_used=[false;3];self.pad_used=[false;3]}
 pub fn set_practice_mode(&mut self,v:bool){self.practice_mode=v;self.checkpoint=if v{self.world_position}else{0.0}}
 pub fn progress(&self)->u32{((self.world_position/LEVEL_LENGTH)*100.0).floor().clamp(0.0,100.0)as u32}
 pub fn world_position(&self)->f64{self.world_position} pub fn player_y(&self)->f64{self.player_y} pub fn player_velocity(&self)->f64{self.player_velocity} pub fn on_ground(&self)->bool{self.on_ground} pub fn status(&self)->u8{self.status} pub fn last_event(&self)->u8{self.last_event}
-pub fn engine_version(&self)->String{"Neon-game engine 0.3.0".to_string()}}
+pub fn engine_version(&self)->String{"Neon-game engine 0.4.0".to_string()}}
 impl Default for NeonEngine{fn default()->Self{Self::new()}}
 #[wasm_bindgen] pub fn engine_version()->String{"Neon-game engine 0.3.0".to_string()}
