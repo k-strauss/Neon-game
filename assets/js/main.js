@@ -336,8 +336,7 @@ function finishGame(won) {
   playTone(won ? 880 : 150, won ? 0.24 : 0.18, won ? "sine" : "sawtooth");
 }
 function jump() {
-  if (state !== "playing") return;
-  if (wasmEngine && wasmEngine.is_ship_mode()) return;
+  if (state !== "playing" || shipMode) return;
   if (wasmEngine) {
     if (!wasmEngine.jump()) return;
     playTone(wasmEngine.last_event() === 1 ? 820 : 560, 0.08, "square");
@@ -539,7 +538,14 @@ $("#pause-button")?.addEventListener("click", pauseGame);
 $("#restart-paused")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
 $("#play-again")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
 $("#practice-toggle")?.addEventListener("click", togglePractice);
-$("#mobile-jump")?.addEventListener("click", jump);
+$("#mobile-jump")?.addEventListener("pointerdown", (event) => {
+  if (state !== "playing") return;
+  event.preventDefault();
+  if (shipMode) { shipThrust = true; if (wasmEngine) wasmEngine.set_ship_thrust(true); }
+  else jump();
+});
+$("#mobile-jump")?.addEventListener("pointerup", () => { shipThrust = false; if (wasmEngine) wasmEngine.set_ship_thrust(false); });
+$("#mobile-jump")?.addEventListener("pointercancel", () => { shipThrust = false; if (wasmEngine) wasmEngine.set_ship_thrust(false); });
 canvas?.addEventListener("pointerdown", (event) => {
   if (state !== "playing") return;
   event.preventDefault();
