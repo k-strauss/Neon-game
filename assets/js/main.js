@@ -260,7 +260,10 @@ function loadPlayerStats() {
   } catch {
     playerStats = { ...defaultStats };
   }
-  bestScore = Math.max(0, Math.min(100, Number(playerStats.bestProgress) || 0));
+  let legacyBest = 0;
+  try { legacyBest = Number(localStorage.getItem("neonDashBest") || 0); } catch { /* Ignore unavailable storage. */ }
+  playerStats.bestProgress = Math.max(Number(playerStats.bestProgress) || 0, Number.isFinite(legacyBest) ? legacyBest : 0);
+  bestScore = Math.max(0, Math.min(100, playerStats.bestProgress));
 }
 function savePlayerStats() {
   try {
