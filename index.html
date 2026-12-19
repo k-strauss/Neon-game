@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b16">
+  <meta name="description" content="Neon-game : joue gratuitement à des jeux d'arcade directement dans ton navigateur.">
+  <title>Neon-game — Jeux arcade gratuits</title>
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Aller au contenu</a>
+
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="Neon-game, accueil">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <span>NEON<span class="brand-accent">GAME</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a href="#home" class="nav-link is-active">Accueil</a>
+      <a href="#games" class="nav-link">Jeux</a>
+      <a href="#about" class="nav-link">À propos</a>
+    </nav>
+    <div class="header-actions">
+      <span class="free-label"><span class="status-dot"></span> 100 % gratuit</span>
+      <button class="icon-button" id="sound-toggle" type="button" aria-label="Activer ou couper le son" aria-pressed="true" title="Son">
+        <span aria-hidden="true">♫</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero-section" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> ARCADE • ACTION • FUN</p>
+        <h1>Entre dans<br>l'univers <span class="gradient-text">NEON.</span></h1>
+        <p class="hero-description">Des jeux gratuits, du défi et des sensations. Lance une partie directement dans ton navigateur.</p>
+        <div class="hero-actions">
+          <a class="primary-button" href="#games">Découvrir les jeux <span aria-hidden="true">→</span></a>
+          <span class="hero-note">Aucun téléchargement nécessaire</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-orbit orbit-one"></div>
+        <div class="hero-orbit orbit-two"></div>
+        <div class="hero-cube"></div>
+        <div class="hero-spark spark-one"></div>
+        <div class="hero-spark spark-two"></div>
+        <div class="hero-spark spark-three"></div>
+        <div class="hero-grid"></div>
+      </div>
+    </section>
+
+    <section class="games-section" id="games">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CHOISIS TON DÉFI</p>
+          <h2>Nos <span class="gradient-text">jeux</span></h2>
+        </div>
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <span class="visually-hidden">Rechercher un jeu</span>
+          <input id="game-search" type="search" placeholder="Rechercher un jeu…" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="category-list" role="group" aria-label="Filtrer par catégorie">
+        <button class="category-chip is-selected" type="button" data-category="all" aria-pressed="true">Tous</button>
+        <button class="category-chip" type="button" data-category="arcade" aria-pressed="false">Arcade</button>
+        <button class="category-chip" type="button" data-category="reflexion" aria-pressed="false">Réflexion</button>
+        <button class="category-chip" type="button" data-category="action" aria-pressed="false">Action</button>
+      </div>
+
+      <div class="game-grid" id="game-grid">
+        <article class="game-card game-card-featured" data-game="geometry-dash" data-category="arcade action">
+          <div class="game-art geometry-art">
+            <span class="game-tag">À LA UNE</span>
+            <div class="mini-cube" aria-hidden="true"></div>
+            <div class="mini-spikes" aria-hidden="true">▲ ▲ ▲</div>
+            <span class="art-caption">JUMP. FLY. SURVIVE.</span>
+          </div>
+          <div class="game-card-body">
+            <div class="game-card-title">
+              <div><h3>Neon Dash</h3><p>Plateforme rythmique</p></div>
+              <span class="game-number">01</span>
+            </div>
+            <p class="game-description">Saute, évite les pièges et garde le rythme dans un monde néon.</p>
+            <button class="play-button" id="open-geometry-dash" type="button">Jouer <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="arcade">
+          <div class="game-art snake-art"><span class="coming-label">BIENTÔT</span><div class="snake-symbol" aria-hidden="true">▰ ▰ ▰</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Snake</h3><p>Arcade</p></div><span class="game-number">02</span></div><p class="game-description">Grandis sans te mordre la queue.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="arcade action">
+          <div class="game-art flappy-art"><span class="coming-label">BIENTÔT</span><div class="flappy-symbol" aria-hidden="true">◆</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Flyer</h3><p>Réflexes</p></div><span class="game-number">03</span></div><p class="game-description">Vole entre les obstacles et bats ton record.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="reflexion">
+          <div class="game-art tetris-art"><span class="coming-label">BIENTÔT</span><div class="blocks-symbol" aria-hidden="true">▦</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Blocks</h3><p>Réflexion</p></div><span class="game-number">04</span></div><p class="game-description">Empile les blocs et complète les lignes.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="arcade">
+          <div class="game-art breakout-art"><span class="coming-label">BIENTÔT</span><div class="breakout-symbol" aria-hidden="true">▤</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Breaker</h3><p>Casse-briques</p></div><span class="game-number">05</span></div><p class="game-description">Détruis les briques sans perdre la balle.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="reflexion">
+          <div class="game-art clicker-art"><span class="coming-label">BIENTÔT</span><div class="clicker-symbol" aria-hidden="true">✦</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Tycoon</h3><p>Clicker</p></div><span class="game-number">06</span></div><p class="game-description">Clique, développe et construis ton empire.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="action">
+          <div class="game-art platformer-art"><span class="coming-label">BIENTÔT</span><div class="platformer-symbol" aria-hidden="true">▱ ◆ ▱</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Worlds</h3><p>Plateforme 2D</p></div><span class="game-number">07</span></div><p class="game-description">Explore plusieurs niveaux et relève les défis.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+
+        <article class="game-card game-card-coming" data-category="action">
+          <div class="game-art racing-art"><span class="coming-label">BIENTÔT</span><div class="racing-symbol" aria-hidden="true">⌁</div></div>
+          <div class="game-card-body"><div class="game-card-title"><div><h3>Neon Racer</h3><p>Course 3D</p></div><span class="game-number">08</span></div><p class="game-description">Fonce sur la piste et évite les obstacles.</p><button class="play-button" type="button" disabled>Prochainement</button></div>
+        </article>
+      </div>
+      <p class="empty-search" id="empty-search" hidden>Aucun jeu ne correspond à ta recherche.</p>
+    </section>
+
+    <section class="about-section" id="about">
+      <p class="eyebrow">LE PLAISIR DE JOUER</p>
+      <h2>Simple. Gratuit. <span class="gradient-text">Dans ton navigateur.</span></h2>
+      <p>Neon-game est un projet indépendant de jeux d'arcade accessibles sans téléchargement.</p>
+    </section>
+  </main>
+
+  <section class="game-screen" id="geometry-screen" hidden aria-label="Neon Dash">
+    <header class="game-topbar">
+      <button class="text-button" id="back-home" type="button"><span aria-hidden="true">←</span> Retour aux jeux</button>
+      <div class="game-brand"><span class="brand-mark">N</span> NEON DASH</div>
+      <div class="game-top-actions">
+        <button class="icon-button" id="fullscreen-button" type="button" aria-label="Passer en plein écran" title="Plein écran">⛶</button>
+        <button class="icon-button" id="pause-button" type="button" aria-label="Mettre en pause" title="Pause">Ⅱ</button>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <aside class="game-sidebar">
+        <p class="eyebrow">NIVEAU 01</p>
+        <h2>Neon<br><span class="gradient-text">Rush</span></h2>
+        <p class="sidebar-description">Un parcours, un rythme, zéro erreur.</p>
+        <div class="stat-panel"><span>MEILLEUR SCORE</span><strong id="best-score">0%</strong></div>
+        <div class="stat-panel"><span>MODE</span><strong id="mode-label">Normal</strong></div>
+        <button class="secondary-button" id="practice-toggle" type="button">Mode pratique : désactivé</button>
+        <p class="control-hint">ESPACE / CLIC / TOUCHER<br>pour sauter</p>
+      </aside>
+
+      <div class="game-stage-wrap">
+        <div class="game-hud">
+          <div class="progress-label"><span>PROGRESSION</span><strong id="progress-value">0%</strong></div>
+          <div class="progress-track" role="progressbar" aria-label="Progression du niveau" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+          <div class="score-label">TENTATIVE <strong id="attempt-value">1</strong></div>
+        </div>
+
+        <div class="game-stage" id="game-stage">
+          <canvas id="game-canvas" width="960" height="540" aria-label="Zone de jeu Neon Dash. Appuie sur espace ou touche l'écran pour sauter.">
+            Ton navigateur ne prend pas en charge Canvas.
+          </canvas>
+
+          <div class="game-overlay" id="start-overlay">
+            <div class="overlay-panel">
+              <span class="overlay-kicker">PRÊT À RELEVER LE DÉFI ?</span>
+              <h2>NEON <span class="gradient-text">DASH</span></h2>
+              <p>Un saut au bon moment peut tout changer.</p>
+              <button class="primary-button" id="start-game" type="button">Jouer maintenant <span aria-hidden="true">→</span></button>
+              <span class="overlay-footnote">ESPACE • CLIC • TOUCHER</span>
+            </div>
+          </div>
+
+          <div class="game-overlay" id="pause-overlay" hidden>
+            <div class="overlay-panel">
+              <span class="overlay-kicker">PRENDS TON TEMPS</span>
+              <h2>PAUSE</h2>
+              <button class="primary-button" id="resume-game" type="button">Reprendre</button>
+              <button class="secondary-button" id="restart-paused" type="button">Recommencer</button>
+            </div>
+          </div>
+
+          <div class="game-overlay" id="gameover-overlay" hidden>
+            <div class="overlay-panel">
+              <span class="overlay-kicker">ON RECOMMENCE ?</span>
+              <h2>GAME <span class="gradient-text">OVER</span></h2>
+              <p>Progression : <strong id="final-progress">0%</strong></p>
+              <button class="primary-button" id="retry-game" type="button">Réessayer <span aria-hidden="true">↻</span></button>
+              <button class="secondary-button" id="gameover-home" type="button">Retour aux jeux</button>
+            </div>
+          </div>
+
+          <div class="game-overlay" id="victory-overlay" hidden>
+            <div class="overlay-panel">
+              <span class="overlay-kicker">NIVEAU TERMINÉ</span>
+              <h2><span class="gradient-text">VICTOIRE !</span></h2>
+              <p>Parcours complété à 100 %.</p>
+              <button class="primary-button" id="play-again" type="button">Rejouer</button>
+              <button class="secondary-button" id="victory-home" type="button">Retour aux jeux</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mobile-controls">
+          <button class="mobile-jump-button" id="mobile-jump" type="button" aria-label="Sauter">SAUTER <span aria-hidden="true">↑</span></button>
+        </div>
+        <p class="stage-footnote">ÉVITE LES OBSTACLES • GARDE LE RYTHME • ATTEINS 100 %</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="#home"><span class="brand-mark">N</span><span>NEON<span class="brand-accent">GAME</span></span></a>
+    <p>Des jeux gratuits, une infinité de défis.</p>
+    <span>© <span id="current-year">2026</span> Neon-game</span>
+  </footer>
+
+  <script type="module" src="./assets/js/main.js"></script>
+</body>
+</html>
