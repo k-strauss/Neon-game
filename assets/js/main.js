@@ -403,7 +403,7 @@ function gameLoop(timestamp) {
         onGround = true;
       }
     }
-    const playerWorldX = worldPosition + 150;
+    const playerWorldX = worldPosition;
     const playerLeft = playerWorldX + 5;
     const playerRight = playerWorldX + PLAYER_SIZE - 5;
     const playerBottom = playerY + PLAYER_SIZE - 3;
