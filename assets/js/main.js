@@ -239,13 +239,42 @@ let attempts = 1;
 let practiceMode = false;
 let bestScore = 0;
 let checkpoint = 0;
+let runStartedAt = 0;
+let runDeaths = 0;
+const STATS_KEY = "neonDashStatsV1";
+const defaultStats = {
+  bestProgress: 0, bestNormal: 0, bestPractice: 0,
+  totalAttempts: 0, totalDeaths: 0, completions: 0,
+  perfectRuns: 0, totalPlaySeconds: 0, achievements: []
+};
+let playerStats = { ...defaultStats };
 
-try {
-  bestScore = Number(localStorage.getItem("neonDashBest") || 0);
-  if (!Number.isFinite(bestScore)) bestScore = 0;
-} catch {
-  bestScore = 0;
+function loadPlayerStats() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATS_KEY) || "{}");
+    playerStats = {
+      ...defaultStats,
+      ...saved,
+      achievements: Array.isArray(saved.achievements) ? saved.achievements : []
+    };
+  } catch {
+    playerStats = { ...defaultStats };
+  }
+  bestScore = Math.max(0, Math.min(100, Number(playerStats.bestProgress) || 0));
 }
+function savePlayerStats() {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(playerStats));
+    localStorage.setItem("neonDashBest", String(bestScore));
+  } catch { /* Local storage may be disabled or full. */ }
+}
+function unlockAchievement(id) {
+  if (playerStats.achievements.includes(id)) return;
+  playerStats.achievements.push(id);
+  savePlayerStats();
+  updateHud();
+}
+loadPlayerStats();
 
 const bestScoreLabel = $("#best-score");
 const progressValue = $("#progress-value");
@@ -255,6 +284,10 @@ const attemptValue = $("#attempt-value");
 const modeLabel = $("#mode-label");
 const finalProgress = $("#final-progress");
 const checkpointValue = $("#checkpoint-value");
+const winsValue = $("#wins-value");
+const deathsValue = $("#deaths-value");
+const attemptsTotalValue = $("#attempts-total-value");
+const achievementValue = $("#achievement-value");
 
 function currentProgress() {
   return Math.min(100, Math.floor((worldPosition / LEVEL_LENGTH) * 100));
@@ -269,6 +302,10 @@ function updateHud() {
   if (modeLabel) modeLabel.textContent = practiceMode ? "Pratique" : "Normal";
   if (finalProgress) finalProgress.textContent = progress + "%";
   if (checkpointValue) checkpointValue.textContent = checkpoint > 0 ? Math.round((checkpoint / LEVEL_LENGTH) * 100) + "%" : "Départ";
+  if (winsValue) winsValue.textContent = String(playerStats.completions);
+  if (deathsValue) deathsValue.textContent = String(playerStats.totalDeaths);
+  if (attemptsTotalValue) attemptsTotalValue.textContent = String(playerStats.totalAttempts);
+  if (achievementValue) achievementValue.textContent = playerStats.achievements.length + " / 4";
 }
 function hideOverlays() {
   ["start-overlay", "pause-overlay", "gameover-overlay", "victory-overlay"].forEach((id) => {
@@ -304,7 +341,11 @@ async function startGame() {
   if (!gameIsOpen) showGame();
   if (wasmLoadPromise) await wasmLoadPromise;
   attempts = 1;
+  runDeaths = 0;
+  runStartedAt = Date.now();
+  playerStats.totalAttempts += 1;
   checkpoint = 0;
+  savePlayerStats();
   resetRun();
   state = "playing";
   hideOverlays();
@@ -337,10 +378,26 @@ function finishGame(won) {
   state = won ? "victory" : "gameover";
   stopMusic();
   const progress = currentProgress();
-  if (progress > bestScore) {
-    bestScore = progress;
-    try { localStorage.setItem("neonDashBest", String(bestScore)); } catch { /* Storage may be disabled. */ }
+  const elapsedSeconds = runStartedAt ? Math.max(0, Math.round((Date.now() - runStartedAt) / 1000)) : 0;
+  playerStats.totalPlaySeconds += elapsedSeconds;
+  playerStats.bestProgress = Math.max(playerStats.bestProgress, progress);
+  if (practiceMode) playerStats.bestPractice = Math.max(playerStats.bestPractice, progress);
+  else playerStats.bestNormal = Math.max(playerStats.bestNormal, progress);
+  if (won) {
+    playerStats.completions += 1;
+    unlockAchievement("first-win");
+    if (runDeaths === 0) {
+      playerStats.perfectRuns += 1;
+      unlockAchievement("clean-run");
+    }
+    if (progress >= 100) unlockAchievement("century");
+  } else {
+    playerStats.totalDeaths += 1;
+    runDeaths += 1;
   }
+  if (progress >= 50) unlockAchievement("halfway");
+  bestScore = Math.max(bestScore, playerStats.bestProgress);
+  savePlayerStats();
   updateHud();
   showOverlay(won ? "victory-overlay" : "gameover-overlay");
   playTone(won ? 880 : 150, won ? 0.24 : 0.18, won ? "sine" : "sawtooth");
@@ -551,6 +608,10 @@ function gameLoop(timestamp) {
         usedOrbs.clear(); usedPads.clear();
         shipThrust = false; shipMode = false;
         attempts += 1;
+        runDeaths += 1;
+        playerStats.totalDeaths += 1;
+        playerStats.totalAttempts += 1;
+        savePlayerStats();
         updateHud();
       } else {
         engineStatus = 1;
@@ -564,18 +625,28 @@ function gameLoop(timestamp) {
 
   if (engineStatus === 1) { finishGame(false); return; }
   if (engineStatus === 2) { finishGame(true); return; }
-  if (engineStatus === 3) { attempts += 1; checkpoint = wasmEngine.checkpoint_position(); updateHud(); }
+  if (engineStatus === 3) {
+    attempts += 1; runDeaths += 1;
+    playerStats.totalDeaths += 1; playerStats.totalAttempts += 1;
+    checkpoint = wasmEngine.checkpoint_position();
+    savePlayerStats(); updateHud();
+  }
   updateHud();
   drawScene();
   animationFrame = requestAnimationFrame(gameLoop);
 }
 
 $("#start-game")?.addEventListener("click", startGame);
-$("#retry-game")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
+function retryFromStart() {
+  attempts += 1; runDeaths = 0; runStartedAt = Date.now();
+  playerStats.totalAttempts += 1; savePlayerStats();
+  resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop);
+}
+$("#retry-game")?.addEventListener("click", retryFromStart);
 $("#resume-game")?.addEventListener("click", resumeGame);
 $("#pause-button")?.addEventListener("click", pauseGame);
-$("#restart-paused")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
-$("#play-again")?.addEventListener("click", () => { attempts += 1; resetRun(); state = "playing"; hideOverlays(); animationFrame = requestAnimationFrame(gameLoop); });
+$("#restart-paused")?.addEventListener("click", retryFromStart);
+$("#play-again")?.addEventListener("click", retryFromStart);
 $("#practice-toggle")?.addEventListener("click", togglePractice);
 $("#mobile-jump")?.addEventListener("pointerdown", (event) => {
   if (state !== "playing") return;
