@@ -168,6 +168,11 @@ const obstacles = [
   { x: 5010, w: 42, h: 48 }, { x: 5055, w: 42, h: 48 },
   { x: 5440, w: 42, h: 48 }, { x: 5800, w: 42, h: 48 }
 ];
+const blocks = [{x:850,w:44,h:58},{x:3300,w:48,h:66},{x:4880,w:48,h:58}];
+const orbs = [{x:1450,y:300},{x:3000,y:285},{x:4600,y:300}];
+const pads = [2200,4000,5300];
+let usedOrbs = new Set();
+let usedPads = new Set();
 
 let state = "ready"; // ready, playing, paused, gameover, victory
 let animationFrame = 0;
@@ -223,6 +228,7 @@ function showOverlay(id) {
 }
 function resetRun(fromCheckpoint = false) {
   if (wasmEngine) wasmEngine.reset();
+  usedOrbs.clear(); usedPads.clear();
   worldPosition = fromCheckpoint && practiceMode ? checkpoint : 0;
   playerY = GROUND_Y - PLAYER_SIZE;
   playerVelocity = 0;
@@ -278,12 +284,14 @@ function jump() {
   if (state !== "playing") return;
   if (wasmEngine) {
     if (!wasmEngine.jump()) return;
+    playTone(wasmEngine.last_event() === 1 ? 820 : 560, 0.08, "square");
   } else {
-    if (!onGround) return;
-    playerVelocity = JUMP_FORCE;
-    onGround = false;
+    const cx=worldPosition+PLAYER_SIZE/2, cy=playerY+PLAYER_SIZE/2;
+    const i=orbs.findIndex((o,n)=>!usedOrbs.has(n)&&Math.hypot(cx-o.x,cy-o.y)<=72);
+    if(i>=0){usedOrbs.add(i);playerVelocity=-900;onGround=false;playTone(820,0.1);return;}
+    if(!onGround)return;playerVelocity=JUMP_FORCE;onGround=false;
+    playTone(560,0.055,"square");
   }
-  playTone(560, 0.055, "square");
 }
 function togglePractice() {
   practiceMode = !practiceMode;
@@ -349,6 +357,11 @@ function drawScene() {
     ctx.restore();
   });
 
+  // Blocks, interactive orbs and automatic jump pads.
+  blocks.forEach(o=>{const x=o.x-worldPosition+150;if(x < -60||x>WIDTH+60)return;ctx.save();ctx.shadowColor="#a56bff";ctx.shadowBlur=15;ctx.fillStyle="#7957d5";ctx.fillRect(x,GROUND_Y-o.h,o.w,o.h);ctx.strokeStyle="#e3d6ff";ctx.strokeRect(x,GROUND_Y-o.h,o.w,o.h);ctx.restore();});
+  orbs.forEach((o,i)=>{const x=o.x-worldPosition+150;if(x < -40||x>WIDTH+40)return;ctx.save();ctx.globalAlpha=usedOrbs.has(i)?0.25:1;ctx.shadowColor="#ffe66d";ctx.shadowBlur=18;ctx.fillStyle="rgba(255,230,109,.18)";ctx.strokeStyle="#ffe66d";ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,o.y,13,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();});
+  pads.forEach((p,i)=>{const x=p-worldPosition+150;if(x < -50||x>WIDTH+50)return;ctx.save();ctx.globalAlpha=usedPads.has(i)?0.3:1;ctx.shadowColor="#64f7a4";ctx.shadowBlur=16;ctx.fillStyle="#64f7a4";ctx.beginPath();ctx.moveTo(x,GROUND_Y);ctx.lineTo(x+22,GROUND_Y-15);ctx.lineTo(x+44,GROUND_Y);ctx.closePath();ctx.fill();ctx.restore();});
+
   // Player cube.
   const px = 150;
   const py = playerY;
@@ -412,7 +425,9 @@ function gameLoop(timestamp) {
       const overlapsY = playerBottom > GROUND_Y - obstacle.h + 8;
       return overlapsX && overlapsY;
     });
-    if (collision) {
+    const blockCollision = blocks.some(o=>playerRight>o.x&&playerLeft<o.x+o.w&&playerBottom>GROUND_Y-o.h+4);
+    if(!blockCollision) pads.forEach((x,i)=>{if(!usedPads.has(i)&&onGround&&playerRight>x&&playerLeft<x+44){usedPads.add(i);playerVelocity=-1050;onGround=false;}});
+    if (collision || blockCollision) {
       if (practiceMode) {
         resetRun(true);
         attempts += 1;
