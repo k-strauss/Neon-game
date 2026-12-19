@@ -27,3 +27,10 @@ Le premier jeu prévu est un platformer rythmique original de style géométriqu
 - Progression conservée dans le stockage local du navigateur.
 
 Les données de progression sont enregistrées sur l'appareil utilisé et ne sont pas synchronisées entre navigateurs.
+
+
+## Phase 12 — Finalisation et contrôles
+
+Le workflow de publication vérifie maintenant la syntaxe JavaScript, exécute les tests unitaires Rust, compile le moteur en WebAssembly puis prépare et publie le site sur GitHub Pages. L'activation de GitHub Pages est demandée automatiquement au workflow.
+
+Les tests du moteur couvrent le démarrage, le saut, les collisions, les checkpoints du mode pratique, la poussée du vaisseau et la fin du niveau.
